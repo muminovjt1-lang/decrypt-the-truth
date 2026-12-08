@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Languages, X } from 'lucide-react'
 import entries from './uzbek.json'
 
@@ -62,7 +63,7 @@ export function SelectionTranslator({stage}:{stage:number}){
   const [selection,setSelection]=useState<Selection|null>(null)
   const [result,setResult]=useState<Result|null>(null)
   const request=useRef<AbortController|null>(null)
-  const pressed=useRef(false)
+  const activeText=useRef('')
   const layer=useRef<HTMLDivElement>(null)
   const shown=result?.selection??selection
   useEffect(()=>{
@@ -70,11 +71,15 @@ export function SelectionTranslator({stage}:{stage:number}){
     const update=()=>{
       cancelAnimationFrame(frame)
       frame=requestAnimationFrame(()=>{
-        if(pressed.current)return
         const range=window.getSelection()
         const text=range?.toString().trim()
         if(!text||!range?.rangeCount){setSelection(null);return}
         if(layer.current?.contains(range.anchorNode)||layer.current?.contains(range.focusNode))return
+        if(activeText.current&&activeText.current!==text){
+          request.current?.abort()
+          activeText.current=''
+          setResult(null)
+        }
         const rect=range.getRangeAt(0).getBoundingClientRect()
         if((!rect.width&&!rect.height)||rect.bottom<0||rect.top>innerHeight){setSelection(null);return}
         setSelection({text,x:rect.left+rect.width/2,y:rect.top,bottom:rect.bottom})
@@ -99,6 +104,7 @@ export function SelectionTranslator({stage}:{stage:number}){
   async function translate(){
     if(!selection)return
     const captured=selection
+    activeText.current=captured.text
     request.current?.abort()
     const controller=new AbortController()
     request.current=controller
@@ -122,13 +128,13 @@ export function SelectionTranslator({stage}:{stage:number}){
   const width=result?Math.min(innerWidth-20,430):180
   const x=Math.max(10,Math.min(shown.x-width/2,innerWidth-width-10))
   const y=result?Math.min(Math.max(12,shown.y-45),Math.max(12,innerHeight-275)):shown.y>=52?shown.y-48:Math.min(shown.bottom+9,innerHeight-46)
-  return <div className="translate-layer" ref={layer} style={{left:x,top:y,width}}>
-    {!result?<button className="translate-pill" onPointerDown={e=>{pressed.current=true;e.preventDefault()}} onPointerCancel={()=>{pressed.current=false}} onClick={()=>{pressed.current=false;void translate()}}><Languages size={17}/> {translateLabel}</button>:
+  return createPortal(<div className="translate-layer" ref={layer} style={{left:x,top:y,width}}>
+    {!result?<button className="translate-pill" onPointerDown={e=>e.preventDefault()} onClick={()=>{void translate()}}><Languages size={17}/> {translateLabel}</button>:
       <section className="translation-card" aria-label="Uzbek translation">
         <div className="section-head"><strong><Languages size={18}/> Uzbek translation</strong><button aria-label="Close translation" onClick={()=>{request.current?.abort();setResult(null);setSelection(null);window.getSelection()?.removeAllRanges()}}><X size={19}/></button></div>
         <span className="eyebrow" role="status">{result.label}</span>
         {result.text?<p lang="uz">{result.text}</p>:!result.loading&&<p>Reconnect to translate this selection.</p>}
         {!result.loading&&<details><summary>Show English selection</summary><p lang="en">{result.selection.text}</p></details>}
       </section>}
-  </div>
+  </div>,document.querySelector('dialog[open]') ?? document.body)
 }

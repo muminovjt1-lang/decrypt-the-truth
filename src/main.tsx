@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { createRoot } from "react-dom/client"
 import { Activity, ArrowLeft, ArrowRight, AudioLines, BookOpen, Check, Clock, Crosshair, Fingerprint, FlaskConical, LockKeyhole, Network, Pin, Shield, TerminalSquare, Volume2, VolumeX, X } from 'lucide-react'
 import { evidence, suspects, timeline } from './case'
@@ -148,6 +149,22 @@ function Dossiers({solved,fx,...props}:PinProps&{solved:number;fx:boolean}){
   </>
 }
 
+function VerdictDecision({correct,ethan}:{correct:boolean;ethan:boolean}){
+  const dialog=useRef<HTMLDialogElement>(null)
+  useEffect(()=>{dialog.current?.showModal()},[])
+  return <>
+    <button className="pin-button" onClick={()=>dialog.current?.showModal()}>View board decision</button>
+    <dialog ref={dialog} className={'decision-dialog '+(correct?'upheld':'')} aria-labelledby="decision-heading">
+      <div className="section-head"><span className="eyebrow"><Shield size={17}/> Case 017 / Board decision</span><button aria-label="Close decision" onClick={()=>dialog.current?.close()}><X size={19}/></button></div>
+      <h2 id="decision-heading">{correct?'Verdict upheld.':ethan?'Accusation dismissed.':'Inquiry reopened.'}</h2>
+      <p><Ink text={correct?'In the end, this resulted in... a corrected report and a replacement exam. The independent K91 record made the B017 link to Tariq irrefutable.':ethan?mixed:'Link the outbound bytes to a credential, then independently prove who controlled it.'}/></p>
+      {correct&&<p><Ink text="The supplier called its reader revolutionary. The school asked for fail-safe clock checks instead."/></p>}
+      {ethan&&<p>The badge scans are two seconds apart. Check the distance and the sound desk recording.</p>}
+      <button className="action" onClick={()=>dialog.current?.close()}>Return to evidence board <ArrowRight size={16}/></button>
+    </dialog>
+  </>
+}
+
 function Verdict({session,update}: {session:Session;update:(change:Partial<Session>)=>void}){
   const correct=session.accused==='Tariq Alimov'&&session.proof.includes('signature')&&session.proof.includes('custody')
   const ethan=session.accused==='Ethan Vale'
@@ -186,11 +203,7 @@ function Verdict({session,update}: {session:Session;update:(change:Partial<Sessi
       <button className="action" disabled={!session.accused||proofCount!==2||session.solved<3} onClick={()=>update({verdict:true})}>File verdict <ArrowRight size={19}/></button>
       {session.solved<3&&<p className="signal">Finish the decoder before filing.</p>}
     </div>
-    {session.verdict&&<div className={'paper quick-evidence decision '+(correct?'upheld':'')} role="status"><span className="eyebrow">BOARD DECISION</span><h2>{correct?'Verdict upheld.':ethan?'Accusation dismissed.':'Inquiry reopened.'}</h2>
-      <p><Ink text={correct?'In the end, this resulted in... a corrected report and a replacement exam. The independent K91 record made the B017 link to Tariq irrefutable.':ethan?mixed:'Link the outbound bytes to a credential, then independently prove who controlled it.'}/></p>
-      {correct&&<p><Ink text="The supplier called its reader revolutionary. The school asked for fail-safe clock checks instead."/></p>}
-      {ethan&&<p>The badge scans are two seconds apart. Check the distance and the sound desk recording.</p>}
-    </div>}
+    {session.verdict&&<VerdictDecision key={session.accused+session.proof.join(',')} correct={correct} ethan={ethan}/>}
   </>
 }
 
@@ -268,11 +281,11 @@ function App(){
       <footer className="case-footer"><div>{session.stage>0&&<button onClick={()=>go(session.stage-1)}><ArrowLeft size={18}/> Previous</button>}</div><button onClick={()=>go(5)}><Pin size={18}/> {session.pins.length} pinned</button><div>{session.stage<5&&<button className="action" onClick={()=>go(session.stage+1)}>Next stage <ArrowRight size={18}/></button>}</div></footer>
     </main>
     <SelectionTranslator key={session.stage} stage={session.stage}/>
-    {lens&&item&&<aside aria-label="Forensic Linguistic Card" className="lens" style={{left:lens.x,top:lens.y}} onPointerEnter={()=>clearTimeout(timeout.current)} onPointerLeave={annotationsApi.leave}>
+    {lens&&item&&createPortal(<aside aria-label="Forensic Linguistic Card" className="lens" style={{left:lens.x,top:lens.y}} onPointerEnter={()=>clearTimeout(timeout.current)} onPointerLeave={annotationsApi.leave}>
       <div className="section-head"><span className={'eyebrow '+item.tone}>{item.category}</span><button aria-label="Close annotation" onClick={()=>setLens(null)}><X size={17}/></button></div>
       <strong>{lens.token}</strong><p>{item.meaning}</p><small>{item.source}</small>
       <button className="pronounce" onClick={()=>{if(window.speechSynthesis&&window.SpeechSynthesisUtterance){const u=new SpeechSynthesisUtterance(lens.token);u.lang='en-GB';u.rate=.83;window.speechSynthesis.speak(u)}}}><AudioLines size={17}/> Hear pronunciation</button>
-    </aside>}
+    </aside>,document.querySelector('dialog[open]') ?? document.body)}
   </Language.Provider>
 }
 createRoot(document.getElementById('root')!).render(<App/>)
