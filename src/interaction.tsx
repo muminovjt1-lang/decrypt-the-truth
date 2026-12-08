@@ -82,7 +82,10 @@ export function Maze({done,finish,fx}:{done:boolean;finish:()=>void;fx:boolean})
 }
 
 const formats=['Plain text','Base64','Hex']
-const rotor=(text:string,shift:number)=>text.replace(/[A-Z]/g,char=>String.fromCharCode(65+(char.charCodeAt(0)-65+shift)%26))
+const rotor=(text:string,shift:number)=>text.replace(/[a-z]/gi,char=>{
+  const base=char<='Z'?65:97
+  return String.fromCharCode(base+(char.charCodeAt(0)-base+shift)%26)
+})
 export function Cipher({step,advance,fx}:{step:number;advance:()=>void;fx:boolean}) {
   const [value,setValue]=useState(0)
   const [feedback,setFeedback]=useState('')
