@@ -1,6 +1,6 @@
 # Decrypt The Truth
 
-Case 017, Operation Blackout, is a fictional classroom investigation for one team. The app uses React, TypeScript, Vite, Tailwind CSS and Three.js. Progress, pins and verdict stay in the browser's local storage.
+Case 017, Operation Blackout, is a fictional browser-based classroom investigation. The React and Vite app saves case progress locally.
 
 ## Run locally
 
@@ -13,15 +13,17 @@ npm run lint
 npm run build
 ```
 
-Select the Vite framework preset for a Vercel import. The build command is `npm run build` and the output directory is `dist`. There are no environment variables.
+Vercel uses the Vite framework preset, `npm run build`, and the `dist` output directory. The game needs no environment variables.
 
-## Quick classroom guide
+## Classroom guide
 
-1. Start at **Incident**. Tap the timeline to compare the camera outage, badge scan, exam access and clock calibration.
-2. Open **Network vault**. Drag or pinch the 3D campus, or use the rotation and zoom buttons. Tap labels to read the archived hardware records. Start the 45-second **Firewall maze** and pass the screen to a student. Tap adjacent nodes or use the arrows to move the probe. Restart any attempt from the same panel.
-3. At the **Signal desk**, tap command chips to compare clock, ARP, capture and signature records. Pin the packet exhibit after opening both the capture and signature records.
-4. In the **Forensics lab**, turn the dial, drag the slider or tap the step buttons. Verify each setting separately. Rotate the badge, key and camera, and tap each hotspot.
-5. In **Interrogations**, choose a suspect and play the interview before revealing its transcript. Browser speech voices vary by device. The six bundled synthetic recordings play when an English browser voice is unavailable. The speaker button controls ambience and interface sounds independently.
-6. Open **Verdict**. Pick a suspect and two pinned, independent exhibits. Use **English Focus** at any stage to open a language card by hovering or tapping an underlined phrase.
+1. **Incident.** Use the Current Objective banner, select a timeline entry, and align the Auditorium and Media Lab clocks. Compare the badge scans once the clocks agree.
+2. **Campus map.** Tap a room to open its recreated CCTV still and access record. Run the packet trace and inspect each hop of the maintenance route.
+3. **Signal desk.** Compare NTP readings, ARP observations, the two flows, and the signed manifest.
+4. **Cipher lab.** Decode Base64, ROT13, and the hexadecimal clock correction to unlock the kiosk record.
+5. **Suspects.** Play an interview or reveal its transcript. The six bundled recordings play when the browser cannot synthesize an English voice.
+6. **Verdict.** Choose a suspect and drag or tap two pinned exhibits into the evidence slots.
 
-The console displays offline, fictional case records. Devices without WebGL can still open the hotspot records. The project includes an optional companion decoder for Python classrooms. Run `python3 tools/decode_note.py --help` from a separate console to see its syntax.
+Use **English Focus** for annotated grammar and pronunciation. Select text for **Translate to Uzbek**. Known words and sentences use the bundled phrasebook. An uncached selection is sent to Google Translate only when the translation button is pressed. If the lookup is unavailable, the app labels known-word matches as a partial offline glossary.
+
+The case uses fictional records and reconstructed CCTV imagery. The optional companion decoder remains available through `python3 tools/decode_note.py --help`.

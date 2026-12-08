@@ -1,33 +1,27 @@
-import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { createRoot } from "react-dom/client"
-import { Activity, ArrowLeft, ArrowRight, AudioLines, BookOpen, Check, ChevronRight, Clock, Crosshair, Fingerprint, FlaskConical, LockKeyhole, Network, Pin, Radio, Shield, TerminalSquare, Volume2, VolumeX, X } from 'lucide-react'
+import { Activity, ArrowLeft, ArrowRight, AudioLines, BookOpen, Check, Clock, Crosshair, Fingerprint, FlaskConical, LockKeyhole, Network, Pin, Shield, TerminalSquare, Volume2, VolumeX, X } from 'lucide-react'
 import { evidence, suspects, timeline } from './case'
 import type { EvidenceId } from './case'
 import { annotations, first, mixed, zero } from './english'
-import { execute } from './terminal'
-import { Cipher, Interview, Maze, roomTone, sound } from './interaction'
-import '@fontsource/instrument-serif/latin-400.css'
-import '@fontsource/instrument-serif/latin-400-italic.css'
-import '@fontsource/dm-sans/latin-400.css'
-import '@fontsource/dm-sans/latin-500.css'
-import '@fontsource/dm-sans/latin-700.css'
-import '@fontsource/ibm-plex-mono/latin-400.css'
-import '@fontsource/ibm-plex-mono/latin-600.css'
+import { Interview, roomTone, sound } from './interaction'
+import { AccessTable, Campus, CipherDesk, ClockSync, Comparison } from './records'
+import { SelectionTranslator } from './translate'
+import '@fontsource-variable/inter'
+import '@fontsource-variable/jetbrains-mono'
 import './style.css'
 
-const Scene = lazy(() => import('./scene').then(module => ({default:module.Scene})))
-
 const chapters=[
-  {title:'Incident',heading:'The exam files are gone.',Icon:Activity},
-  {title:'Network vault',heading:'Follow the wire.',Icon:Network},
-  {title:'Signal desk',heading:'Read the raw signal.',Icon:TerminalSquare},
-  {title:'Forensics lab',heading:'Tune the recovered signal.',Icon:FlaskConical},
-  {title:'Interrogations',heading:'Everyone has a story.',Icon:Fingerprint},
-  {title:'Verdict',heading:'Make the case.',Icon:Shield},
+  {title:'Incident',heading:'Operation Blackout',objective:'Align the two clocks, then compare when the badge was scanned.',Icon:Activity},
+  {title:'Campus map',heading:'Campus security',objective:'Inspect the rooms and run the maintenance packet trace.',Icon:Network},
+  {title:'Signal desk',heading:'Signal & log desk',objective:'Compare both transfers and verify the signed job manifest.',Icon:TerminalSquare},
+  {title:'Cipher lab',heading:'Cipher & custody lab',objective:'Decode the message in three steps to unlock the custody log.',Icon:FlaskConical},
+  {title:'Suspects',heading:'Suspect interviews',objective:'Listen to the interviews and cross-check the alibis.',Icon:Fingerprint},
+  {title:'Verdict',heading:'Evidence board',objective:'Choose a suspect and assign two independent exhibits before filing.',Icon:Shield},
 ]
 const storageKey='operation-blackout.case017.v1'
-type Session={stage:number;english:boolean;pins:EvidenceId[];solved:number;visited:number[];accused:string;proof:EvidenceId[];verdict:boolean;maze:boolean;logs:string[]}
-const initial:Session={stage:0,english:false,pins:[],solved:0,visited:[0],accused:'',proof:[],verdict:false,maze:false,logs:[]}
+type Session={stage:number;english:boolean;pins:EvidenceId[];solved:number;visited:number[];accused:string;proof:(EvidenceId|null)[];verdict:boolean;trace:boolean;offset:number;logs:string[]}
+const initial:Session={stage:0,english:false,pins:[],solved:0,visited:[0],accused:'',proof:[],verdict:false,trace:false,offset:0,logs:[]}
 function load():Session {
   try{return {...initial,...JSON.parse(localStorage.getItem(storageKey)||'null')}}
   catch{return initial}
@@ -42,8 +36,8 @@ function Ink({text}:{text:string}) {
   if(!lens)return text
   return text.split(pattern).map((part,i)=>Object.hasOwn(annotations,part)?
     <button type="button" className={'ink '+annotations[part].tone} key={i}
-      onPointerEnter={e=>{if(e.pointerType==='mouse')lens.open(part,e.currentTarget)}}
-      onPointerLeave={lens.leave} onClick={e=>lens.open(part,e.currentTarget,true)}>{part}</button>:part)
+      onPointerEnter={e=>{if(e.pointerType==='mouse'&&!window.getSelection()?.toString().trim())lens.open(part,e.currentTarget)}}
+      onPointerLeave={lens.leave} onClick={e=>{if(!window.getSelection()?.toString().trim())lens.open(part,e.currentTarget,true)}}>{part}</button>:part)
 }
 
 type PinProps={pins:EvidenceId[];pin:(id:EvidenceId)=>void}
@@ -52,85 +46,71 @@ function PinButton({id,pins,pin,disabled=false}:PinProps&{id:EvidenceId;disabled
   return <button aria-pressed={active} disabled={disabled&&!active} className="pin-button" onClick={()=>pin(id)}>{active?<Check size={17}/>:<Pin size={17}/>} {active?'Pinned':'Pin exhibit'}</button>
 }
 
-function Blueprint(){
-  return <svg className="blueprint" viewBox="0 0 490 350" aria-hidden="true">
-    <defs><pattern id="grid" width="18" height="18" patternUnits="userSpaceOnUse"><path d="M18 0H0V18" fill="none" stroke="currentColor" opacity=".25"/></pattern></defs>
-    <rect x="1" y="1" width="488" height="348" fill="url(#grid)" stroke="currentColor" opacity=".5"/>
-    <g fill="#132321" stroke="currentColor" strokeWidth="1.2"><path d="M42 120H153V179H189V106H312V148H373V102H442V265H330V223H293V268H160V224H42Z"/><path d="M153 120V163M153 188V224M189 180H218M268 180H373M330 148V191M373 180V265M218 106V150M218 207V268M293 223V192M407 102V149"/></g>
-    <g fill="none" stroke="#93eac5" strokeWidth="2"><path className="pulse-route" d="M91 202H244V172H347V233H408"/><circle cx="91" cy="202" r="5"/><circle cx="244" cy="172" r="6"/></g>
-    <g fill="none" stroke="#ed8a68"><circle cx="408" cy="233" r="24"/><circle cx="408" cy="233" r="12"/><path d="M373 233h70m-35-35v70"/></g>
-    <g fill="currentColor" fontSize="11" fontFamily="monospace"><text x="51" y="145">MEDIA / M-07</text><text x="228" y="133">SW-CORE</text><text x="350" y="305">EXAM-01 / 99</text><text x="21" y="30">CHG-71</text><text x="21" y="325">19:42:24 UTC</text></g>
-  </svg>
-}
-
 const moments=[timeline[0],timeline[2],timeline[3],timeline[5],timeline[6],timeline[8]]
-function Incident(props:PinProps){
+function Incident({offset,change,...props}:PinProps&{offset:number;change:(value:number)=>void}){
   const [index,setIndex]=useState(2)
   const event=moments[index]
-  return <>
-    <div className="opening">
-      <div><span className="eyebrow danger"><i/> CASE 017 / ACTIVE INCIDENT</span><h1>Operation<br/><em>Blackout</em></h1>
+  return <div className="workspace-grid incident-grid">
+    <div className="column">
+      <section className="paper incident-brief">
+        <div className="brief-heading"><span className="eyebrow">Incident report</span><span className="tag"><i/> Open investigation</span></div>
+        <h2>The exam files are gone.</h2>
         <p><Ink text="It all began when... the team opened a maintenance window. The national Olympiad and final exam files had been sealed on EXAM-01."/></p>
         <p><Ink text="Little did they know that a time-stamped badge scan would send them after the wrong person."/></p>
-      </div>
-      <Blueprint/>
+        <div className="brief-fields"><div><span>Maintenance window</span><strong>19:40–19:45 UTC</strong></div><div><span>Restricted server</span><strong>EXAM-01 / VLAN 99</strong></div><div><span>Transfer reference</span><strong>B017</strong></div></div>
+      </section>
+      <section className="instrument board-panel">
+        <div className="section-head"><div><span className="eyebrow">Device and reference clocks</span><h2>Incident timeline</h2></div><Clock size={20}/></div>
+        <div className="timeline">{moments.map(([time,source],i)=><button key={time} aria-pressed={i===index} onClick={()=>setIndex(i)}><strong>{time}</strong><span>{source}</span></button>)}</div>
+        <div className="event-readout" aria-live="polite"><span className="chip">{event[3]}</span><p>{event[2]}</p></div>
+      </section>
     </div>
-    <div className="timeline-section">
-      <div className="section-head"><div><span className="eyebrow">UTC + DEVICE CLOCKS</span><h2>Reconstruct the incident</h2></div><Clock size={22}/></div>
-      <div className="timeline">{moments.map(([time,source],i)=><button key={time} aria-pressed={i===index} onClick={()=>setIndex(i)}><i/><strong>{time}</strong><span>{source}</span></button>)}</div>
-      <div className="event-readout"><div><span className="eyebrow">{event[1]} / {event[3]}</span><p>{event[2]}</p></div><strong>{event[0]}</strong></div>
+    <div className="column">
+      <ClockSync offset={offset} change={change}><PinButton {...props} id="clock" disabled={offset!==20}/></ClockSync>
+      <section className="instrument board-panel">
+        <div className="section-head"><h2>Badge access</h2><span className="chip">EV-14</span></div>
+        <AccessTable/>
+        <p><Ink text={first}/></p>
+        <details><summary>Reporter’s notes</summary><p><Ink text="Not only did the relay record the flow, but the switch kept a copy. A catastrophic leak could disqualify every candidate."/></p><p><Ink text="We’ll look into what turned out to be a scheduled camera outage."/></p></details>
+      </section>
     </div>
-    <div className="paper quick-evidence"><div className="section-head"><h2>Two clocks. One badge.</h2><PinButton {...props} id="clock"/></div><div className="clock-pair"><div><span>M-LAB DISPLAY</span><strong>19:42:27</strong></div><ArrowRight size={24}/><div><span>REFERENCE UTC</span><strong>19:42:47</strong></div></div>
-      <p><Ink text={first}/></p><details><summary>Reporter’s notes</summary><p><Ink text="Not only did the relay record the flow, but the switch kept a copy. A catastrophic leak could disqualify every candidate."/></p><p><Ink text="We’ll look into what turned out to be a scheduled camera outage."/></p></details>
-    </div>
-  </>
+  </div>
 }
 
-function Vault({maze,finish,fx,...props}:PinProps&{maze:boolean;finish:()=>void;fx:boolean}){
-  const [tab,setTab]=useState('scene')
-  return <>
-    <div className="tabs"><button aria-pressed={tab==='scene'} onClick={()=>setTab('scene')}><Network size={18}/> 3D campus</button><button aria-pressed={tab==='maze'} onClick={()=>setTab('maze')}><Crosshair size={18}/> Firewall maze {maze&&<Check size={16}/>}</button></div>
-    {tab==='scene'?<div className="instrument"><Scene model="vault"/></div>:<div className="instrument"><Maze done={maze} finish={finish} fx={fx}/></div>}
-    <div className="paper quick-evidence"><div className="section-head"><h2>The maintenance path</h2><PinButton {...props} id="route" disabled={!maze}/></div><p><Ink text={zero}/></p>
-      <details><summary>Engineering notes</summary><p><Ink text="The groundbreaking, fault-tolerant design kept its legacy badge reader, an inefficient bottleneck. The supplier promised a seamless, state-of-the-art handover."/></p><p><Ink text="An open-source collector uses multi-threading for real-time capture. The front-end team changed the user-interface layout so volunteers can troubleshoot faults."/></p></details>
-    </div>
-  </>
+function Vault({trace,run,...props}:PinProps&{trace:boolean;run:()=>void}){
+  return <Campus trace={trace} run={run}>
+    <div className="route-note"><p><Ink text={zero}/></p><PinButton {...props} id="route" disabled={!trace}/></div>
+    <details><summary>Engineering notes</summary><p><Ink text="The groundbreaking, fault-tolerant design kept its legacy badge reader, an inefficient bottleneck. The supplier promised a seamless, state-of-the-art handover."/></p><p><Ink text="An open-source collector uses multi-threading for real-time capture. The front-end team changed the user-interface layout so volunteers can troubleshoot faults."/></p></details>
+  </Campus>
 }
 
 const commands=[
-  {id:'ntp',label:'Scan NTP',command:'grep NTP syslog'},
-  {id:'arp',label:'Inspect ARP',command:'arp -a'},
-  {id:'flow',label:'Trace B017',command:'cat pcap.txt'},
-  {id:'auth',label:'Verify Signature',command:'cat auth.log'},
-  {id:'acl',label:'Read Firewall',command:'cat firewall.rules'},
-  {id:'rfid',label:'Read Badge Scans',command:'grep EV-14 syslog'},
-  {id:'note',label:'Recover Envelope',command:'cat note.b64'},
+  {id:'ntp',label:'Scan NTP'},
+  {id:'arp',label:'Inspect ARP'},
+  {id:'flow',label:'Compare B017 vs G029'},
+  {id:'auth',label:'Verify Digital Signature'},
+  {id:'rfid',label:'Read Badge Scans'},
 ]
-function SignalDesk({logs,record,fx,...props}:PinProps&{logs:string[];record:(id:string)=>void;fx:boolean}){
-  const [current,setCurrent]=useState('ntp')
-  const [seen,setSeen]=useState(false)
-  const cmd=commands.find(c=>c.id===current)??commands[0]
+function SignalDesk({logs,record,...props}:PinProps&{logs:string[];record:(id:string)=>void}){
+  const [current,setCurrent]=useState('')
   return <>
-    <div className="instrument console">
-      <div className="section-head"><span className="eyebrow"><Radio size={16}/> CASE ARCHIVE / OFFLINE REPLAY</span><span className="chip">{logs.length}/{commands.length} OPENED</span></div>
-      <div className="command-chips">{commands.map(c=><button aria-pressed={seen&&current===c.id} key={c.id} onClick={()=>{setCurrent(c.id);setSeen(true);record(c.id);if(fx)sound()}}>{logs.includes(c.id)?<Check size={15}/>:<ChevronRight size={15}/>} {c.label}</button>)}</div>
-      <div className="console-view" aria-live="polite">{seen?<><code>&gt; {cmd.command}</code><pre>{execute(cmd.command)}</pre></>:<p>Tap a command chip to inspect its archived record.</p>}</div>
-    </div>
+    <section className="instrument board-panel">
+      <div className="section-head"><h2>Compare records</h2><span className="chip">{commands.filter(c=>logs.includes(c.id)).length} / {commands.length} opened</span></div>
+      <div className="command-chips">{commands.map(c=><button aria-pressed={current===c.id} key={c.id} onClick={()=>{setCurrent(c.id);record(c.id)}}>{logs.includes(c.id)&&<Check size={15}/>} {c.label}</button>)}</div>
+      <div aria-live="polite"><Comparison record={current}/></div>
+    </section>
     <div className="paper quick-evidence"><div className="section-head"><h2>Same size. Different direction.</h2><PinButton {...props} id="signature" disabled={!logs.includes('flow')||!logs.includes('auth')}/></div><p><Ink text="It was the direction of the traffic that separated the two transfers."/></p><p><Ink text="The supplier called the log tamper-proof. The author of the unsigned handoff must have reused the reader’s display time."/></p></div>
   </>
 }
 
-const specimens=[{id:'badge',label:'EV-14 badge'},{id:'key',label:'RBT-7 key'},{id:'camera',label:'CAM-02 camera'}] as const
-function Bench(){
-  const [model,setModel]=useState<typeof specimens[number]['id']>('badge')
-  return <div className="instrument bench"><div className="tabs">{specimens.map(s=><button key={s.id} aria-pressed={model===s.id} onClick={()=>setModel(s.id)}>{s.label}</button>)}</div><Scene key={model} model={model}/></div>
-}
-function Lab({solved,advance,fx,...props}:PinProps&{solved:number;advance:()=>void;fx:boolean}){
+function Lab({solved,advance,...props}:PinProps&{solved:number;advance:()=>void}){
   return <>
-    <div className="lab-grid"><div className="instrument"><Cipher step={solved} advance={advance} fx={fx}/></div><Bench/></div>
-    <div className="paper quick-evidence"><div className="section-head"><h2>The recovered note</h2><PinButton {...props} id="forgery" disabled={solved<3}/></div>
+    <CipherDesk solved={solved} advance={advance}/>
+    <div className="paper quick-evidence"><div className="section-head"><h2>The recovered handoff</h2><PinButton {...props} id="forgery" disabled={solved<3}/></div>
       <p><Ink text="Unexpectedly... we came across a clandestine note in the archive."/></p>
-      {solved===3&&<p>B017 named M-LAB and a +20s correction. The signed custody annex is open.</p>}</div>
+      {solved===3&&<p>B017 named M-LAB and a +20s correction. The custody log is open.</p>}
+      {solved===3&&<PinButton {...props} id="custody"/>}
+    </div>
   </>
 }
 
@@ -171,14 +151,39 @@ function Dossiers({solved,fx,...props}:PinProps&{solved:number;fx:boolean}){
 function Verdict({session,update}: {session:Session;update:(change:Partial<Session>)=>void}){
   const correct=session.accused==='Tariq Alimov'&&session.proof.includes('signature')&&session.proof.includes('custody')
   const ethan=session.accused==='Ethan Vale'
+  const proofCount=session.proof.filter(Boolean).length
+  function place(id:EvidenceId,index?:number){
+    if(!session.pins.includes(id))return
+    const next=[session.proof[0]??null,session.proof[1]??null]
+    const prior=next.indexOf(id)
+    if(index===undefined){
+      if(prior>=0)next[prior]=null
+      else {
+        const vacant=next.indexOf(null)
+        if(vacant<0)return
+        next[vacant]=id
+      }
+    }else {
+      if(prior>=0)next[prior]=next[index]
+      next[index]=id
+    }
+    update({proof:next,verdict:false})
+  }
   return <>
     <div className="paper quick-evidence"><h2>Who moved the exam files?</h2><p><Ink text="Looking back... which claim survives when the records are cross-referenced? File a data-driven verdict with two independent exhibits."/></p>
       <div className="suspect-strip">{suspects.map(s=><button key={s.name} aria-pressed={session.accused===s.name} onClick={()=>update({accused:s.name,verdict:false})}>{s.name}</button>)}</div>
     </div>
-    <div className="instrument verdict-proof"><div className="section-head"><h2>Two decisive exhibits</h2><span className="chip">{session.proof.length} / 2</span></div>
+    <div className="instrument verdict-proof"><div className="section-head"><h2>Two decisive exhibits</h2><span className="chip">{proofCount} / 2</span></div>
       {session.pins.length===0&&<p>Pin exhibits as you investigate. They will appear here.</p>}
-      <div className="proof-grid">{evidence.filter(e=>session.pins.includes(e.id)).map(e=><button key={e.id} aria-pressed={session.proof.includes(e.id)} disabled={session.proof.length===2&&!session.proof.includes(e.id)} onClick={()=>update({proof:session.proof.includes(e.id)?session.proof.filter(id=>id!==e.id):[...session.proof,e.id],verdict:false})}><span className="eyebrow">{e.source}</span><strong>{e.name}</strong><small>{e.detail}</small></button>)}</div>
-      <button className="action" disabled={!session.accused||session.proof.length!==2||session.solved<3} onClick={()=>update({verdict:true})}>File verdict <ArrowRight size={19}/></button>
+      <div className="evidence-slots">{[0,1].map(i=>{
+        const exhibit=evidence.find(e=>e.id===session.proof[i])
+        return <div key={i} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();place(e.dataTransfer.getData('application/x-case-exhibit') as EvidenceId,i)}}>
+          <span className="eyebrow">Evidence slot {i+1}</span>
+          {exhibit?<><strong>{exhibit.name}</strong><button aria-label={`Remove ${exhibit.name}`} onClick={()=>place(exhibit.id)}><X size={17}/></button></>:<p>Drag an exhibit here or tap it below.</p>}
+        </div>
+      })}</div>
+      <div className="proof-grid">{evidence.filter(e=>session.pins.includes(e.id)).map(e=><button key={e.id} type="button" draggable aria-pressed={session.proof.includes(e.id)} aria-disabled={proofCount===2&&!session.proof.includes(e.id)} onDragStart={event=>{event.dataTransfer.setData('application/x-case-exhibit',e.id);event.dataTransfer.effectAllowed='move'}} onClick={()=>place(e.id)}><span className="eyebrow">{e.source}</span><strong>{e.name}</strong><small>{e.detail}</small></button>)}</div>
+      <button className="action" disabled={!session.accused||proofCount!==2||session.solved<3} onClick={()=>update({verdict:true})}>File verdict <ArrowRight size={19}/></button>
       {session.solved<3&&<p className="signal">Finish the decoder before filing.</p>}
     </div>
     {session.verdict&&<div className={'paper quick-evidence decision '+(correct?'upheld':'')} role="status"><span className="eyebrow">BOARD DECISION</span><h2>{correct?'Verdict upheld.':ethan?'Accusation dismissed.':'Inquiry reopened.'}</h2>
@@ -223,7 +228,7 @@ function App(){
     const current=live.current
     if(fx)sound()
     update(current.pins.includes(id)?
-      {pins:current.pins.filter(p=>p!==id),proof:current.proof.filter(p=>p!==id),verdict:false}:
+      {pins:current.pins.filter(p=>p!==id),proof:current.proof.map(p=>p===id?null:p),verdict:false}:
       {pins:[...current.pins,id]})
   }
   const annotationsApi:LensApi={
@@ -247,17 +252,22 @@ function App(){
       <nav className="chapter-strip" aria-label="Investigation stages">{chapters.map(({title,Icon},i)=><button aria-current={i===session.stage?'step':undefined} onClick={()=>go(i)} key={title}><span><Icon size={19}/> <small>0{i+1}</small></span><strong>{title}</strong></button>)}</nav>
       {saveError&&<p role="status">Browser storage is unavailable. Keep this tab open to retain progress.</p>}
       {session.english&&<div className="english-key"><span><BookOpen size={16}/> Teacher Mode</span><span className="grammar">Grammar</span><span className="vocab">Vocabulary</span><span className="compound">Compounds</span><span className="story">Storytelling</span></div>}
-      <div className="stage" key={session.stage}><Suspense fallback={<p role="status">Loading 3D exhibits…</p>}>
-        {session.stage!==0&&<div className="chapter-head"><span className="eyebrow">CASE 017 / 0{session.stage+1} {chapter.title.toUpperCase()}</span><h1>{chapter.heading}</h1></div>}
-        {session.stage===0&&<Incident {...pins}/>}
-        {session.stage===1&&<Vault {...pins} maze={session.maze} finish={()=>update({maze:true})} fx={fx}/>}
-        {session.stage===2&&<SignalDesk {...pins} logs={session.logs} fx={fx} record={id=>update({logs:[...new Set([...live.current.logs,id])]})}/>}
-        {session.stage===3&&<Lab {...pins} solved={session.solved} advance={()=>update({solved:Math.min(3,live.current.solved+1)})} fx={fx}/>}
+      <section className="objective" aria-label="Current Objective">
+        <div><span>Current Objective</span><p>{chapter.objective}</p></div>
+        <div className="objective-progress"><span>Step {session.stage+1} of 6</span><progress max={6} value={session.stage+1} aria-label="Current investigation step"/></div>
+      </section>
+      <div className="stage" key={session.stage}>
+        <div className="chapter-head"><span className="eyebrow">Case 017 / {chapter.title}</span><h1>{chapter.heading}</h1></div>
+        {session.stage===0&&<Incident {...pins} offset={session.offset} change={offset=>update({offset})}/>}
+        {session.stage===1&&<Vault {...pins} trace={session.trace} run={()=>update({trace:true})}/>}
+        {session.stage===2&&<SignalDesk {...pins} logs={session.logs} record={id=>update({logs:[...new Set([...live.current.logs,id])]})}/>}
+        {session.stage===3&&<Lab {...pins} solved={session.solved} advance={()=>update({solved:Math.min(3,live.current.solved+1)})}/>}
         {session.stage===4&&<Dossiers {...pins} solved={session.solved} fx={fx}/>}
         {session.stage===5&&<Verdict session={session} update={update}/>}
-      </Suspense></div>
+      </div>
       <footer className="case-footer"><div>{session.stage>0&&<button onClick={()=>go(session.stage-1)}><ArrowLeft size={18}/> Previous</button>}</div><button onClick={()=>go(5)}><Pin size={18}/> {session.pins.length} pinned</button><div>{session.stage<5&&<button className="action" onClick={()=>go(session.stage+1)}>Next stage <ArrowRight size={18}/></button>}</div></footer>
     </main>
+    <SelectionTranslator key={session.stage} stage={session.stage}/>
     {lens&&item&&<aside aria-label="Forensic Linguistic Card" className="lens" style={{left:lens.x,top:lens.y}} onPointerEnter={()=>clearTimeout(timeout.current)} onPointerLeave={annotationsApi.leave}>
       <div className="section-head"><span className={'eyebrow '+item.tone}>{item.category}</span><button aria-label="Close annotation" onClick={()=>setLens(null)}><X size={17}/></button></div>
       <strong>{lens.token}</strong><p>{item.meaning}</p><small>{item.source}</small>
