@@ -5,7 +5,8 @@ import { Activity, ArrowLeft, ArrowRight, AudioLines, BookOpen, Check, Clock, Cr
 import { evidence, suspects, timeline } from './case'
 import type { EvidenceId } from './case'
 import { annotations, first, mixed, zero } from './english'
-import { Interview, roomTone, sound } from './interaction'
+import { Interview } from './interaction'
+import { setAmbientMusic } from './ambient'
 import { AccessTable, Campus, CipherDesk, ClockSync, Comparison } from './records'
 import { SelectionTranslator } from './translate'
 import '@fontsource-variable/inter'
@@ -131,14 +132,14 @@ const interviewExtras=[
   'I wanted them to look into the deadline change. My team had missed it.',
   'Looking back... I should have checked the tablet against the wall clock.',
 ]
-function Dossiers({solved,fx,...props}:PinProps&{solved:number;fx:boolean}){
+function Dossiers({solved,...props}:PinProps&{solved:number}){
   const [selected,setSelected]=useState(0)
   const suspect=suspects[selected]
   const locked=selected===4&&solved<3
   return <>
-    <div className="suspect-strip">{suspects.map((s,i)=><button className="suspect-tile" key={s.name} aria-pressed={selected===i} onClick={()=>{setSelected(i);if(fx)sound()}}><span>0{i+1}</span><strong>{s.name}</strong><small>{s.role}</small></button>)}</div>
+    <div className="suspect-strip">{suspects.map((s,i)=><button className="suspect-tile" key={s.name} aria-pressed={selected===i} onClick={()=>setSelected(i)}><span>0{i+1}</span><strong>{s.name}</strong><small>{s.role}</small></button>)}</div>
     <div className="interview-grid">
-      <div className="instrument"><Interview key={suspect.name} name={suspect.name} index={selected} script={suspect.alibi+' '+interviewExtras[selected]} fx={fx} transcript={<><p><Ink text={suspect.alibi}/></p><p><Ink text={interviewExtras[selected]}/></p></>}/></div>
+      <div className="instrument"><Interview key={suspect.name} name={suspect.name} index={selected} script={suspect.alibi+' '+interviewExtras[selected]} transcript={<><p><Ink text={suspect.alibi}/></p><p><Ink text={interviewExtras[selected]}/></p></>}/></div>
       <div className="paper quick-evidence dossier"><div className="section-head"><h2>Cross-check</h2>{locked?<LockKeyhole size={20}/>:<Fingerprint size={20}/>}</div>
         <span className="eyebrow"><Ink text={suspect.traits}/></span><p>{locked?'Verify the clock correction to open the custody annex.':checks[selected]}</p>
         <details><summary>Device & possible motive</summary><p className="mono">{suspect.ip} / {suspect.port}<br/>{suspect.mac}</p><p><Ink text={suspect.motive}/></p></details>
@@ -211,14 +212,15 @@ type Lens={token:string;x:number;y:number;sticky:boolean}
 function App(){
   const [session,setSession]=useState(load)
   const live=useRef(session)
-  const [fx,setFx]=useState(false)
+  const [musicOn,setMusicOn]=useState(false)
+  const musicRequested=useRef(false)
   const [lens,setLens]=useState<Lens|null>(null)
   const timeout=useRef(0)
   const [saveError,setSaveError]=useState(false)
   const chapter=chapters[session.stage]??chapters[0]
   useEffect(()=>()=>{
     clearTimeout(timeout.current)
-    roomTone(false)
+    void setAmbientMusic(false)
   },[])
   useEffect(()=>{
     const dismiss=(event:KeyboardEvent)=>{if(event.key==='Escape')setLens(null)}
@@ -233,13 +235,11 @@ function App(){
   }
   function go(stage:number){
     setLens(null)
-    if(fx)sound()
     update({stage,visited:[...new Set([...live.current.visited,stage])]})
     window.scrollTo(0,0)
   }
   function pin(id:EvidenceId){
     const current=live.current
-    if(fx)sound()
     update(current.pins.includes(id)?
       {pins:current.pins.filter(p=>p!==id),proof:current.proof.map(p=>p===id?null:p),verdict:false}:
       {pins:[...current.pins,id]})
@@ -259,7 +259,14 @@ function App(){
   const pins={pins:session.pins,pin}
   return <Language.Provider value={session.english?annotationsApi:null}>
     <header className="mast"><div className="frame mast-inner"><button className="brand" onClick={()=>go(0)}><span><Crosshair size={23}/></span><b>Decrypt The Truth<small>OPERATION BLACKOUT</small></b></button>
-      <div className="mast-actions"><button title="Toggle room tone and interface sounds" aria-label="Sound effects" aria-pressed={fx} onClick={()=>{roomTone(!fx);setFx(!fx);if(!fx)sound()}}>{fx?<Volume2 size={20}/>:<VolumeX size={20}/>}</button><button aria-pressed={session.english} onClick={()=>{setLens(null);update({english:!session.english})}}><BookOpen size={18}/> English Focus</button></div>
+      <div className="mast-actions"><button title={musicOn?'Mute ambient music':'Unmute ambient music'} aria-label="Ambient music" aria-pressed={musicOn} onClick={()=>{
+        const enabled=!musicRequested.current
+        musicRequested.current=enabled
+        setMusicOn(enabled)
+        void setAmbientMusic(enabled).then(playing=>{
+          if(enabled&&!playing&&musicRequested.current===enabled){musicRequested.current=false;setMusicOn(false)}
+        })
+      }}>{musicOn?<Volume2 size={20}/>:<VolumeX size={20}/>}</button><button aria-pressed={session.english} onClick={()=>{setLens(null);update({english:!session.english})}}><BookOpen size={18}/> English Focus</button></div>
     </div></header>
     <main className="frame">
       <nav className="chapter-strip" aria-label="Investigation stages">{chapters.map(({title,Icon},i)=><button aria-current={i===session.stage?'step':undefined} onClick={()=>go(i)} key={title}><span><Icon size={19}/> <small>0{i+1}</small></span><strong>{title}</strong></button>)}</nav>
@@ -275,7 +282,7 @@ function App(){
         {session.stage===1&&<Vault {...pins} trace={session.trace} run={()=>update({trace:true})}/>}
         {session.stage===2&&<SignalDesk {...pins} logs={session.logs} record={id=>update({logs:[...new Set([...live.current.logs,id])]})}/>}
         {session.stage===3&&<Lab {...pins} solved={session.solved} advance={()=>update({solved:Math.min(3,live.current.solved+1)})}/>}
-        {session.stage===4&&<Dossiers {...pins} solved={session.solved} fx={fx}/>}
+        {session.stage===4&&<Dossiers {...pins} solved={session.solved}/>}
         {session.stage===5&&<Verdict session={session} update={update}/>}
       </div>
       <footer className="case-footer"><div>{session.stage>0&&<button onClick={()=>go(session.stage-1)}><ArrowLeft size={18}/> Previous</button>}</div><button onClick={()=>go(5)}><Pin size={18}/> {session.pins.length} pinned</button><div>{session.stage<5&&<button className="action" onClick={()=>go(session.stage+1)}>Next stage <ArrowRight size={18}/></button>}</div></footer>

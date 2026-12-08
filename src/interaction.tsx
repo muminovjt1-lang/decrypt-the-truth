@@ -1,44 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Pause, Play } from 'lucide-react'
 
-let audio: AudioContext | undefined
-let drone: OscillatorNode | undefined
-function context() {
-  if (!window.AudioContext) return undefined
-  audio ??= new AudioContext()
-  void audio.resume().catch(()=>{})
-  return audio
-}
-export function sound(kind:'click'|'static'='click') {
-  const ctx=context()
-  if(!ctx) return
-  const length=kind==='static'?.23:.034
-  const buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*length),ctx.sampleRate)
-  const data=buffer.getChannelData(0)
-  for(let i=0;i<data.length;i++) data[i]=(Math.random()*2-1)*(1-i/data.length)*.16
-  const source=ctx.createBufferSource()
-  source.buffer=buffer
-  const filter=ctx.createBiquadFilter()
-  filter.type='bandpass'
-  filter.frequency.value=kind==='static'?1600:3100
-  source.connect(filter).connect(ctx.destination)
-  source.start()
-}
-export function roomTone(enabled:boolean) {
-  if(!enabled){drone?.stop();drone=undefined;return}
-  const ctx=context()
-  if(!ctx||drone) return
-  drone=ctx.createOscillator()
-  drone.frequency.value=53
-  drone.type='triangle'
-  const level=ctx.createGain()
-  level.gain.value=.022
-  drone.connect(level).connect(ctx.destination)
-  drone.start()
-}
-
 const profiles=[{pitch:.84,rate:.86},{pitch:1.19,rate:1.05},{pitch:.77,rate:1.01},{pitch:1.27,rate:.94},{pitch:.67,rate:.94},{pitch:1.05,rate:.83}]
-export function Interview({name,index,script,fx,transcript}:{name:string;index:number;script:string;fx:boolean;transcript:React.ReactNode}) {
+export function Interview({name,index,script,transcript}:{name:string;index:number;script:string;transcript:React.ReactNode}) {
   const [show,setShow]=useState(false)
   const [state,setState]=useState<'idle'|'playing'|'paused'>('idle')
   const [message,setMessage]=useState('')
@@ -67,7 +31,6 @@ export function Interview({name,index,script,fx,transcript}:{name:string;index:n
       return
     }
     setMessage('')
-    if(fx)sound('static')
     const voices=engine?.getVoices().filter(voice=>voice.lang.startsWith('en'))??[]
     if(!voices.length||!window.SpeechSynthesisUtterance){playRecording();return}
     useRecording.current=false

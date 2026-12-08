@@ -25,7 +25,7 @@ p{line-height:1.55}
 .brand,.mast-actions,.mast-actions button{display:flex;align-items:center;gap:10px}
 .brand{text-align:left;font-size:1rem;line-height:1.15}
 .brand b{font-weight:640;letter-spacing:-.025em}
-.brand>span{display:grid;place-items:center;width:35px;height:35px;border:1px solid #8fa8f060;border-radius:8px;background:#1c2540;color:#c3d0fb}
+.brand>span{display:grid;place-items:center;width:35px;height:35px;border:1px solid #3b82f660;border-radius:8px;background:#15233a;color:#60A5FA}
 .brand small{display:block;color:var(--muted);font:500 .58rem var(--mono);letter-spacing:.11em;margin-top:3px}
 .mast-actions button,.case-footer button,.pin-button,.command-chips button,.choice-row button,.hop-list button,.suspect-strip button,.transcript-toggle,.proof-grid button,.translation-card button{
   min-height:44px;padding:8px 12px;border:1px solid var(--line);background:#1b1f27;color:#eef0f5;border-radius:7px;font-size:.86rem;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:7px
