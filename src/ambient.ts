@@ -1,3 +1,8 @@
+import { renderPhonk } from './phonk'
+
+export const musicModes = ['Peace', 'Phonk'] as const
+export type MusicMode = typeof musicModes[number]
+
 // A slow, overlapping D minor progression voiced like a soft electric piano and pad.
 const chords = [
   [50, 57, 60, 64, 65],
@@ -8,15 +13,24 @@ const chords = [
 const chordDuration = 5.5
 const loopDuration = chords.length * chordDuration
 const sampleRate = 22050
-const fadeIn = 1.3
-const musicLevel = 0.16
+const levels: Record<MusicMode, number> = { Peace: 0.16, Phonk: 0.19 }
+const switchingFade = 0.18
 
+const loops = new Map<MusicMode, Promise<AudioBuffer>>()
 let context: AudioContext | undefined
-let renderedLoop: Promise<AudioBuffer> | undefined
-let playing: { source: AudioBufferSourceNode; volume: GainNode; startedAt: number } | undefined
+let background: GainNode | undefined
+let ducked = false
 let requestId = 0
+let nextStart = 0
+let playing: {
+  mode: MusicMode
+  source: AudioBufferSourceNode
+  volume: GainNode
+  start: number
+  fade: number
+} | undefined
 
-async function renderLoop() {
+async function renderPeace() {
   // Render a lead-in cycle so the pad tails already overlap at the loop boundary.
   const render = new OfflineAudioContext(1, sampleRate * loopDuration * 2, sampleRate)
   const filter = render.createBiquadFilter()
@@ -74,53 +88,88 @@ async function renderLoop() {
   return buffer
 }
 
-export async function setAmbientMusic(enabled: boolean): Promise<boolean> {
+function loadLoop(mode: MusicMode) {
+  const existing = loops.get(mode)
+  if (existing) return existing
+  const rendered = (mode === 'Peace' ? renderPeace() : renderPhonk(sampleRate)).catch(error => {
+    loops.delete(mode)
+    throw error
+  })
+  loops.set(mode, rendered)
+  return rendered
+}
+
+export function setMusicDucking(active: boolean) {
+  ducked = active
+  if (!context || !background) return
+  const now = context.currentTime
+  background.gain.cancelScheduledValues(now)
+  background.gain.setTargetAtTime(active ? 0.24 : 1, now, active ? 0.035 : 0.21)
+}
+
+function retireTrack(now: number, duration: number) {
+  if (!playing) return
+  const { mode, source, volume, start, fade } = playing
+  volume.gain.cancelScheduledValues(now)
+  if (now < start) {
+    // A rapid second switch can replace a track that is still queued.
+    source.stop(now)
+  } else {
+    volume.gain.setValueAtTime(levels[mode] * Math.min(1, (now - start) / fade), now)
+    volume.gain.linearRampToValueAtTime(0, now + duration)
+    source.stop(now + duration)
+    nextStart = Math.max(nextStart, now + duration)
+  }
+  playing = undefined
+}
+
+export async function setAmbientMusic(enabled: boolean, mode: MusicMode = 'Peace'): Promise<boolean> {
   const request = ++requestId
   if (!enabled) {
-    if (context && playing) {
-      const { source, volume, startedAt } = playing
-      const now = context.currentTime
-      const currentLevel = musicLevel * Math.min(1, (now - startedAt) / fadeIn)
-      volume.gain.cancelScheduledValues(now)
-      volume.gain.setValueAtTime(currentLevel, now)
-      volume.gain.linearRampToValueAtTime(0, now + 0.28)
-      source.stop(now + 0.29)
-      playing = undefined
-    }
+    if (context) retireTrack(context.currentTime, 0.28)
     return false
   }
-  if (playing) return true
+  if (playing?.mode === mode) return true
   if (!window.AudioContext || !window.OfflineAudioContext) return false
 
   try {
     context ??= new AudioContext()
     // Resume during the button gesture, before waiting for the generated loop.
     const resumed = context.resume()
-    renderedLoop ??= renderLoop().catch(error => {
-      renderedLoop = undefined
-      throw error
-    })
-    const [, buffer] = await Promise.all([resumed, renderedLoop])
+    const loop = loadLoop(mode)
+    void loadLoop(mode === 'Peace' ? 'Phonk' : 'Peace').catch(() => {})
+    const [, buffer] = await Promise.all([resumed, loop])
     if (request !== requestId) return true
 
+    if (!background) {
+      background = context.createGain()
+      background.gain.value = ducked ? 0.24 : 1
+      background.connect(context.destination)
+    }
+    const now = context.currentTime
+    const switching = Boolean(playing)
+    retireTrack(now, switchingFade)
+    const start = Math.max(now, nextStart)
+    const fade = switching ? switchingFade : mode === 'Peace' ? 1.3 : 0.3
     const source = context.createBufferSource()
     const volume = context.createGain()
-    const now = context.currentTime
     source.buffer = buffer
     source.loop = true
-    source.loopStart = loopDuration
-    source.loopEnd = loopDuration * 2
-    volume.gain.setValueAtTime(0, now)
-    volume.gain.linearRampToValueAtTime(musicLevel, now + fadeIn)
-    source.connect(volume).connect(context.destination)
+    source.loopStart = mode === 'Peace' ? loopDuration : 0
+    source.loopEnd = buffer.duration
+    volume.gain.setValueAtTime(0, start)
+    volume.gain.linearRampToValueAtTime(levels[mode], start + fade)
+    source.connect(volume).connect(background)
     source.onended = () => {
       source.disconnect()
       volume.disconnect()
     }
-    source.start(now, loopDuration)
-    playing = { source, volume, startedAt: now }
+    source.start(start, source.loopStart)
+    playing = { mode, source, volume, start, fade }
     return true
   } catch {
-    return request !== requestId
+    if (request !== requestId) return true
+    if (context) retireTrack(context.currentTime, switchingFade)
+    return false
   }
 }

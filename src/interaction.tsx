@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Pause, Play } from 'lucide-react'
+import { setMusicDucking } from './ambient'
 
 const profiles=[{pitch:.84,rate:.86},{pitch:1.19,rate:1.05},{pitch:.77,rate:1.01},{pitch:1.27,rate:.94},{pitch:.67,rate:.94},{pitch:1.05,rate:.83}]
 export function Interview({name,index,script,transcript}:{name:string;index:number;script:string;transcript:React.ReactNode}) {
@@ -9,6 +10,11 @@ export function Interview({name,index,script,transcript}:{name:string;index:numb
   const utterance=useRef<SpeechSynthesisUtterance|null>(null)
   const fallback=useRef<HTMLAudioElement>(null)
   const useRecording=useRef(false)
+  useEffect(()=>{
+    if(state!=='playing')return
+    setMusicDucking(true)
+    return ()=>setMusicDucking(false)
+  },[state])
   useEffect(()=>()=>{if(utterance.current){utterance.current=null;window.speechSynthesis?.cancel()}},[])
   function playRecording(){
     const player=fallback.current

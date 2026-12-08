@@ -6,7 +6,8 @@ import { evidence, suspects, timeline } from './case'
 import type { EvidenceId } from './case'
 import { annotations, first, mixed, zero } from './english'
 import { Interview } from './interaction'
-import { setAmbientMusic } from './ambient'
+import { musicModes, setAmbientMusic } from './ambient'
+import type { MusicMode } from './ambient'
 import { AccessTable, Campus, CipherDesk, ClockSync, Comparison } from './records'
 import { SelectionTranslator } from './translate'
 import '@fontsource-variable/inter'
@@ -213,6 +214,7 @@ function App(){
   const [session,setSession]=useState(load)
   const live=useRef(session)
   const [musicOn,setMusicOn]=useState(false)
+  const [musicMode,setMusicMode]=useState<MusicMode>('Peace')
   const musicRequested=useRef(false)
   const [lens,setLens]=useState<Lens|null>(null)
   const timeout=useRef(0)
@@ -244,6 +246,16 @@ function App(){
       {pins:current.pins.filter(p=>p!==id),proof:current.proof.map(p=>p===id?null:p),verdict:false}:
       {pins:[...current.pins,id]})
   }
+  function updateMusic(enabled:boolean,mode:MusicMode){
+    musicRequested.current=enabled
+    setMusicOn(enabled)
+    void setAmbientMusic(enabled,mode).then(playing=>{
+      if(enabled&&!playing&&musicRequested.current){
+        musicRequested.current=false
+        setMusicOn(false)
+      }
+    })
+  }
   const annotationsApi:LensApi={
     open(token,target,sticky=false){
       clearTimeout(timeout.current)
@@ -259,14 +271,21 @@ function App(){
   const pins={pins:session.pins,pin}
   return <Language.Provider value={session.english?annotationsApi:null}>
     <header className="mast"><div className="frame mast-inner"><button className="brand" onClick={()=>go(0)}><span><Crosshair size={23}/></span><b>Decrypt The Truth<small>OPERATION BLACKOUT</small></b></button>
-      <div className="mast-actions"><button title={musicOn?'Mute ambient music':'Unmute ambient music'} aria-label="Ambient music" aria-pressed={musicOn} onClick={()=>{
-        const enabled=!musicRequested.current
-        musicRequested.current=enabled
-        setMusicOn(enabled)
-        void setAmbientMusic(enabled).then(playing=>{
-          if(enabled&&!playing&&musicRequested.current===enabled){musicRequested.current=false;setMusicOn(false)}
-        })
-      }}>{musicOn?<Volume2 size={20}/>:<VolumeX size={20}/>}</button><button aria-pressed={session.english} onClick={()=>{setLens(null);update({english:!session.english})}}><BookOpen size={18}/> English Focus</button></div>
+      <div className="mast-actions">
+        <div className="music-controls">
+          <button title={musicOn?'Mute music':'Unmute music'} aria-label="Ambient music" aria-pressed={musicOn} onClick={()=>updateMusic(!musicRequested.current,musicMode)}>
+            {musicOn?<Volume2 size={20}/>:<VolumeX size={20}/>}
+          </button>
+          <div className="music-modes" role="group" aria-label="Music mode">
+            {musicModes.map(mode=><button key={mode} aria-pressed={musicMode===mode} onClick={()=>{
+              if(musicMode===mode)return
+              setMusicMode(mode)
+              if(musicRequested.current)updateMusic(true,mode)
+            }}>{mode}</button>)}
+          </div>
+        </div>
+        <button className="english-toggle" aria-label="English Focus" aria-pressed={session.english} onClick={()=>{setLens(null);update({english:!session.english})}}><BookOpen size={18}/><span>English Focus</span></button>
+      </div>
     </div></header>
     <main className="frame">
       <nav className="chapter-strip" aria-label="Investigation stages">{chapters.map(({title,Icon},i)=><button aria-current={i===session.stage?'step':undefined} onClick={()=>go(i)} key={title}><span><Icon size={19}/> <small>0{i+1}</small></span><strong>{title}</strong></button>)}</nav>

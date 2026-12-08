@@ -205,3 +205,9 @@ button.action{min-height:44px;padding:8px 13px;border-radius:7px;border:1px soli
 .decision-dialog h2{font-size:clamp(2rem,5vw,3.7rem);margin:10px 0}
 .decision-dialog p+p{margin-top:7px}
 .decision-dialog .action{margin-top:15px}
+.music-controls{display:flex;align-items:center;gap:6px}
+.music-modes{display:inline-flex;align-items:center;gap:2px;padding:3px;border:1px solid var(--line);background:#111721;border-radius:999px}
+.mast-actions .music-modes button{padding:5px 9px;min-height:36px;border-radius:999px;border-color:transparent;background:transparent;color:#aebbd1;white-space:nowrap;font-size:.77rem}
+.mast-actions .music-modes button[aria-pressed=true]{border-color:#60a5fa52;background:#243555;color:#e2eeff}
+@media(max-width:480px){.music-controls{gap:3px}.mast-actions .music-modes button{padding-inline:6px;font-size:.68rem}.mast-actions .english-toggle{min-width:38px}.english-toggle span{display:none}}
+@media(max-width:350px){.brand>span{display:none}}
