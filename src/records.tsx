@@ -67,7 +67,7 @@ export function Campus({trace,run,children}:{trace:boolean;run:()=>void;children
       </section>
     </div>
     <section className="instrument board-panel">
-      <div className="section-head"><div><span className="eyebrow">Packet trace · CHG-71</span><h2>VLAN 20 to VLAN 99</h2></div><button className="action" onClick={()=>{run();setReplay(n=>n+1)}}><Play size={17}/> {trace?'Replay trace':'Run packet trace'}</button></div>
+      <div className="section-head"><div><span className="eyebrow">Packet trace · CHG-71</span><h2>VLAN 20 to VLAN 99</h2></div><button className="action" id="packet-trace" onClick={()=>{run();setReplay(n=>n+1)}}><Play size={17}/> {trace?'Replay trace':'Run packet trace'}</button></div>
       {trace&&<><div className="hop-list">{hops.map((item,i)=><button key={item.name} aria-pressed={i===hop} onClick={()=>setHop(i)}>{item.name}{i<hops.length-1&&<ChevronRight size={16}/>}</button>)}</div><p className="hop-detail" aria-live="polite">{hops[hop].detail}</p></>}
       {children}
     </section>
@@ -93,7 +93,7 @@ export function CipherDesk({solved,advance}:{solved:number;advance:()=>void}){
   const input=[files['note.b64'],expected[0],'0x14']
   const answer=['Base64','ROT13','+20 seconds']
   return <div className="workspace-grid lab-workspace">
-    <section className="instrument board-panel">
+    <section className="instrument board-panel" id="cipher-task" tabIndex={-1}>
       <div className="section-head"><div><span className="eyebrow"><FileKey2 size={15}/> Recovered message</span><h2>Decode the handoff</h2></div><span className="chip">{solved} / 3 verified</span></div>
       <ol className="decode-list">{cipherNames.map((name,i)=><li key={name} className={i===solved?'current':''}>
         <div className="section-head"><div><span className="step-index">0{i+1}</span><strong>{name}</strong></div>{i<solved?<Check size={18}/>:i>solved?<LockKeyhole size={16}/>:null}</div>

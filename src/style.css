@@ -211,3 +211,38 @@ button.action{min-height:44px;padding:8px 13px;border-radius:7px;border:1px soli
 .mast-actions .music-modes button[aria-pressed=true]{border-color:#60a5fa52;background:#243555;color:#e2eeff}
 @media(max-width:480px){.music-controls{gap:3px}.mast-actions .music-modes button{padding-inline:6px;font-size:.68rem}.mast-actions .english-toggle{min-width:38px}.english-toggle span{display:none}}
 @media(max-width:350px){.brand>span{display:none}}
+.case-nav{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;align-items:center}
+.notebook-button,.hint-button,.review-button,.notebook-exhibits button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:43px;padding:7px 10px;border:1px solid var(--line);border-radius:7px;color:#eef0f5;background:#1c2434;font-size:.82rem;font-weight:640}
+.notebook-button b{font:600 .68rem var(--mono);border-radius:5px;background:#35476b;padding:2px 5px}
+.stage-check{color:#a3d0b1;flex:none}
+.objective{grid-template-columns:minmax(0,1fr) 112px auto}
+.objective-buttons{display:flex;gap:6px;justify-content:flex-end}
+.objective-buttons button{white-space:nowrap}
+.case-hint{margin-top:9px;border:1px solid #718bc350;border-radius:8px;display:flex;align-items:center;gap:9px;background:#192133;color:#dce6fb;padding:9px 12px;font-size:.83rem}
+.case-hint svg{flex:none;color:#b9ceff}
+.case-hero{margin-top:15px;padding:clamp(24px,4vw,54px);min-height:240px;display:flex;flex-direction:column;justify-content:center;border:1px solid #91a8e540;border-radius:13px;background-color:#101a30;background-image:linear-gradient(90deg,#0b111fe8,#0b1526af 52%,#0e192b18),url('/case-hero.webp');background-size:cover;background-position:center 53%;overflow:hidden}
+.case-hero .eyebrow{color:#c2d4ff}
+.case-hero p{max-width:43ch;color:#e3eafb;margin-top:10px;font-size:1rem}
+.deduction{padding:13px}
+.deduction h3,.notebook-dialog h2{display:flex;align-items:center;gap:7px}
+.deduction h3 svg{color:#a8baf3}
+.deduction p{margin-top:5px}
+.deduction .choice-row{margin-top:7px}
+.deduction-pass,.deduction-result{color:#b1d7be;font-size:.79rem;display:flex;align-items:center;gap:4px}
+.deduction-result:not(:empty){margin-top:7px}
+.suspect-tile span{display:flex;justify-content:space-between;align-items:center}
+.paper .review-button{background:#eae8e2;color:#313849;border-color:#d0cec7;margin:9px 0 0 6px}
+.notebook-dialog{width:min(560px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;margin:auto;padding:clamp(14px,3vw,23px);border:1px solid #6d7eaa;border-radius:12px;background:#181e2a;color:#f5f3ee}
+.notebook-dialog::backdrop{background:#06080cc9;backdrop-filter:blur(4px)}
+.notebook-close{display:grid;place-items:center;width:40px;height:40px;background:#263044;border-radius:7px}
+.notebook-dialog label{display:block;font-weight:640;margin-top:12px;margin-bottom:5px}
+.notebook-dialog textarea{width:100%;border:1px solid #4a5874;border-radius:7px;background:#101521;padding:8px;margin-bottom:12px}
+.notebook-dialog>p{margin-top:8px;color:var(--muted)}
+.notebook-exhibits{margin:9px 0 0;padding:0;list-style:none;display:grid;gap:7px}
+.notebook-exhibits li{border:1px solid var(--line);background:#202735;border-radius:7px;padding:8px}
+.notebook-exhibits li>div{display:flex;align-items:center;gap:6px}
+.notebook-exhibits p{margin:4px 0 6px;font-size:.85rem;color:#ccd6e8}
+.notebook-exhibits button{min-height:36px}
+.text-link{text-decoration:underline;text-underline-offset:3px;color:#c5d2fa}
+#clock-offset,#packet-trace,#signal-flow,#signal-auth,#cipher-task,#suspect-list,#verdict-task{scroll-margin-top:156px}
+@media(max-width:760px){.case-nav{gap:5px}.case-nav .chapter-strip{margin-block:8px}.objective{grid-template-columns:minmax(0,1fr) auto;gap:6px}.objective-buttons{grid-column:1 / -1;justify-content:flex-start}.objective-buttons button{min-height:37px;padding-block:4px}.case-hero{min-height:183px;background-position:63% center}.case-hero p{font-size:.87rem}.notebook-button{padding-inline:6px}.notebook-button span{display:none}.stage-check{width:11px}#clock-offset,#packet-trace,#signal-flow,#signal-auth,#cipher-task,#suspect-list,#verdict-task{scroll-margin-top:198px}}

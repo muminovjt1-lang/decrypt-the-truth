@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { createRoot } from "react-dom/client"
-import { Activity, ArrowLeft, ArrowRight, AudioLines, BookOpen, Check, Clock, Crosshair, Fingerprint, FlaskConical, LockKeyhole, Network, Pin, Shield, TerminalSquare, Volume2, VolumeX, X } from 'lucide-react'
+import { Activity, ArrowLeft, ArrowRight, AudioLines, BookOpen, Check, Clock, Crosshair, Fingerprint, FlaskConical, Lightbulb, LockKeyhole, Network, NotebookPen, Pin, Shield, TerminalSquare, Volume2, VolumeX, X } from 'lucide-react'
 import { evidence, suspects, timeline } from './case'
 import type { EvidenceId } from './case'
 import { annotations, first, mixed, zero } from './english'
@@ -9,6 +9,7 @@ import { Interview } from './interaction'
 import { musicModes, setAmbientMusic } from './ambient'
 import type { MusicMode } from './ambient'
 import { AccessTable, Campus, CipherDesk, ClockSync, Comparison } from './records'
+import { Deduction, guidance, Notebook } from './guide'
 import { SelectionTranslator } from './translate'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/jetbrains-mono'
@@ -23,8 +24,8 @@ const chapters=[
   {title:'Verdict',heading:'Evidence board',objective:'Choose a suspect and assign two independent exhibits before filing.',Icon:Shield},
 ]
 const storageKey='operation-blackout.case017.v1'
-type Session={stage:number;english:boolean;pins:EvidenceId[];solved:number;visited:number[];accused:string;proof:(EvidenceId|null)[];verdict:boolean;trace:boolean;offset:number;logs:string[]}
-const initial:Session={stage:0,english:false,pins:[],solved:0,visited:[0],accused:'',proof:[],verdict:false,trace:false,offset:0,logs:[]}
+type Session={stage:number;english:boolean;pins:EvidenceId[];solved:number;visited:number[];accused:string;proof:(EvidenceId|null)[];verdict:boolean;trace:boolean;offset:number;logs:string[];notes:string;deduced:string[];reviewed:string[]}
+const initial:Session={stage:0,english:false,pins:[],solved:0,visited:[0],accused:'',proof:[],verdict:false,trace:false,offset:0,logs:[],notes:'',deduced:[],reviewed:[]}
 function load():Session {
   try{return {...initial,...JSON.parse(localStorage.getItem(storageKey)||'null')}}
   catch{return initial}
@@ -50,7 +51,7 @@ function PinButton({id,pins,pin,disabled=false}:PinProps&{id:EvidenceId;disabled
 }
 
 const moments=[timeline[0],timeline[2],timeline[3],timeline[5],timeline[6],timeline[8]]
-function Incident({offset,change,...props}:PinProps&{offset:number;change:(value:number)=>void}){
+function Incident({offset,change,deduced,solve,...props}:PinProps&{offset:number;change:(value:number)=>void;deduced:boolean;solve:()=>void}){
   const [index,setIndex]=useState(2)
   const event=moments[index]
   return <div className="workspace-grid incident-grid">
@@ -70,6 +71,7 @@ function Incident({offset,change,...props}:PinProps&{offset:number;change:(value
     </div>
     <div className="column">
       <ClockSync offset={offset} change={change}><PinButton {...props} id="clock" disabled={offset!==20}/></ClockSync>
+      {offset===20&&<Deduction kind="clock" solved={deduced} solve={solve}/>}
       <section className="instrument board-panel">
         <div className="section-head"><h2>Badge access</h2><span className="chip">EV-14</span></div>
         <AccessTable/>
@@ -94,14 +96,15 @@ const commands=[
   {id:'auth',label:'Verify Digital Signature'},
   {id:'rfid',label:'Read Badge Scans'},
 ]
-function SignalDesk({logs,record,...props}:PinProps&{logs:string[];record:(id:string)=>void}){
-  const [current,setCurrent]=useState('')
+function SignalDesk({logs,record,deduced,solve,...props}:PinProps&{logs:string[];record:(id:string)=>void;deduced:boolean;solve:()=>void}){
+  const [current,setCurrent]=useState(()=>logs.includes('flow')?'flow':'')
   return <>
     <section className="instrument board-panel">
       <div className="section-head"><h2>Compare records</h2><span className="chip">{commands.filter(c=>logs.includes(c.id)).length} / {commands.length} opened</span></div>
-      <div className="command-chips">{commands.map(c=><button aria-pressed={current===c.id} key={c.id} onClick={()=>{setCurrent(c.id);record(c.id)}}>{logs.includes(c.id)&&<Check size={15}/>} {c.label}</button>)}</div>
+      <div className="command-chips">{commands.map(c=><button id={'signal-'+c.id} aria-pressed={current===c.id} key={c.id} onClick={()=>{setCurrent(c.id);record(c.id)}}>{logs.includes(c.id)&&<Check size={15}/>} {c.label}</button>)}</div>
       <div aria-live="polite"><Comparison record={current}/></div>
     </section>
+    {logs.includes('flow')&&<Deduction kind="transfer" solved={deduced} solve={solve}/>}
     <div className="paper quick-evidence"><div className="section-head"><h2>Same size. Different direction.</h2><PinButton {...props} id="signature" disabled={!logs.includes('flow')||!logs.includes('auth')}/></div><p><Ink text="It was the direction of the traffic that separated the two transfers."/></p><p><Ink text="The supplier called the log tamper-proof. The author of the unsigned handoff must have reused the reader’s display time."/></p></div>
   </>
 }
@@ -133,12 +136,13 @@ const interviewExtras=[
   'I wanted them to look into the deadline change. My team had missed it.',
   'Looking back... I should have checked the tablet against the wall clock.',
 ]
-function Dossiers({solved,...props}:PinProps&{solved:number}){
+function Dossiers({solved,reviewed,review,...props}:PinProps&{solved:number;reviewed:string[];review:(name:string)=>void}){
   const [selected,setSelected]=useState(0)
   const suspect=suspects[selected]
   const locked=selected===4&&solved<3
   return <>
-    <div className="suspect-strip">{suspects.map((s,i)=><button className="suspect-tile" key={s.name} aria-pressed={selected===i} onClick={()=>setSelected(i)}><span>0{i+1}</span><strong>{s.name}</strong><small>{s.role}</small></button>)}</div>
+    <div className="section-head"><h2>Interview roster</h2><span className="chip">{reviewed.length} / {suspects.length} reviewed</span></div>
+    <div className="suspect-strip" id="suspect-list" tabIndex={-1}>{suspects.map((s,i)=><button className="suspect-tile" key={s.name} aria-pressed={selected===i} onClick={()=>setSelected(i)}><span>0{i+1}{reviewed.includes(s.name)&&<Check size={14} aria-label="Reviewed"/>}</span><strong>{s.name}</strong><small>{s.role}</small></button>)}</div>
     <div className="interview-grid">
       <div className="instrument"><Interview key={suspect.name} name={suspect.name} index={selected} script={suspect.alibi+' '+interviewExtras[selected]} transcript={<><p><Ink text={suspect.alibi}/></p><p><Ink text={interviewExtras[selected]}/></p></>}/></div>
       <div className="paper quick-evidence dossier"><div className="section-head"><h2>Cross-check</h2>{locked?<LockKeyhole size={20}/>:<Fingerprint size={20}/>}</div>
@@ -146,6 +150,7 @@ function Dossiers({solved,...props}:PinProps&{solved:number}){
         <details><summary>Device & possible motive</summary><p className="mono">{suspect.ip} / {suspect.port}<br/>{suspect.mac}</p><p><Ink text={suspect.motive}/></p></details>
         {selected===0&&<><p><Ink text="Ethan couldn’t have crossed the campus in two seconds."/></p><PinButton {...props} id="badge"/></>}
         {selected===4&&<PinButton {...props} id="custody" disabled={locked}/>}
+        <button className="review-button" aria-pressed={reviewed.includes(suspect.name)} onClick={()=>review(suspect.name)}><Check size={16}/> {reviewed.includes(suspect.name)?'Reviewed':'Mark reviewed'}</button>
       </div>
     </div>
   </>
@@ -167,7 +172,7 @@ function VerdictDecision({correct,ethan}:{correct:boolean;ethan:boolean}){
   </>
 }
 
-function Verdict({session,update}: {session:Session;update:(change:Partial<Session>)=>void}){
+function Verdict({session,update,go}: {session:Session;update:(change:Partial<Session>)=>void;go:(stage:number)=>void}){
   const correct=session.accused==='Tariq Alimov'&&session.proof.includes('signature')&&session.proof.includes('custody')
   const ethan=session.accused==='Ethan Vale'
   const proofCount=session.proof.filter(Boolean).length
@@ -189,7 +194,7 @@ function Verdict({session,update}: {session:Session;update:(change:Partial<Sessi
     update({proof:next,verdict:false})
   }
   return <>
-    <div className="paper quick-evidence"><h2>Who moved the exam files?</h2><p><Ink text="Looking back... which claim survives when the records are cross-referenced? File a data-driven verdict with two independent exhibits."/></p>
+    <div className="paper quick-evidence" id="verdict-task" tabIndex={-1}><h2>Who moved the exam files?</h2><p><Ink text="Looking back... which claim survives when the records are cross-referenced? File a data-driven verdict with two independent exhibits."/></p>
       <div className="suspect-strip">{suspects.map(s=><button key={s.name} aria-pressed={session.accused===s.name} onClick={()=>update({accused:s.name,verdict:false})}>{s.name}</button>)}</div>
     </div>
     <div className="instrument verdict-proof"><div className="section-head"><h2>Two decisive exhibits</h2><span className="chip">{proofCount} / 2</span></div>
@@ -203,7 +208,9 @@ function Verdict({session,update}: {session:Session;update:(change:Partial<Sessi
       })}</div>
       <div className="proof-grid">{evidence.filter(e=>session.pins.includes(e.id)).map(e=><button key={e.id} type="button" draggable aria-pressed={session.proof.includes(e.id)} aria-disabled={proofCount===2&&!session.proof.includes(e.id)} onDragStart={event=>{event.dataTransfer.setData('application/x-case-exhibit',e.id);event.dataTransfer.effectAllowed='move'}} onClick={()=>place(e.id)}><span className="eyebrow">{e.source}</span><strong>{e.name}</strong><small>{e.detail}</small></button>)}</div>
       <button className="action" disabled={!session.accused||proofCount!==2||session.solved<3} onClick={()=>update({verdict:true})}>File verdict <ArrowRight size={19}/></button>
-      {session.solved<3&&<p className="signal">Finish the decoder before filing.</p>}
+      {session.solved<3?<p className="signal">Finish the decoder before filing. <button className="text-link" onClick={()=>go(3)}>Go to cipher lab</button></p>:
+        !session.accused?<p className="signal">Select a suspect to continue.</p>:
+        proofCount!==2&&<p className="signal">Choose {2-proofCount} more pinned {proofCount===1?'exhibit':'exhibits'} to file your verdict.</p>}
     </div>
     {session.verdict&&<VerdictDecision key={session.accused+session.proof.join(',')} correct={correct} ethan={ethan}/>}
   </>
@@ -219,7 +226,28 @@ function App(){
   const [lens,setLens]=useState<Lens|null>(null)
   const timeout=useRef(0)
   const [saveError,setSaveError]=useState(false)
+  const [notebook,setNotebook]=useState(false)
+  const [hint,setHint]=useState(false)
   const chapter=chapters[session.stage]??chapters[0]
+  const complete=[
+    session.offset===20,
+    session.trace,
+    session.logs.includes('flow')&&session.logs.includes('auth'),
+    session.solved===3,
+    session.reviewed.length===suspects.length,
+    session.verdict&&session.accused==='Tariq Alimov'&&session.proof.includes('signature')&&session.proof.includes('custody'),
+  ]
+  const guide=session.stage===2&&session.logs.includes('flow')&&!session.logs.includes('auth')
+    ? {...guidance[2],target:'signal-auth',action:'Verify signature'}
+    : guidance[session.stage]
+  const completed=complete.filter(Boolean).length
+  const stageComplete=complete[session.stage]
+  function jumpToTask(){
+    const target=document.getElementById(guide.target)
+    target?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
+    target?.focus({preventScroll:true})
+    if(target instanceof HTMLButtonElement)target.click()
+  }
   useEffect(()=>()=>{
     clearTimeout(timeout.current)
     void setAmbientMusic(false)
@@ -237,6 +265,7 @@ function App(){
   }
   function go(stage:number){
     setLens(null)
+    setHint(false)
     update({stage,visited:[...new Set([...live.current.visited,stage])]})
     window.scrollTo(0,0)
   }
@@ -255,6 +284,13 @@ function App(){
         setMusicOn(false)
       }
     })
+  }
+  function recordDeduction(id:string){
+    update({deduced:[...new Set([...live.current.deduced,id])]})
+  }
+  function reviewSuspect(name:string){
+    const reviewed=live.current.reviewed
+    update({reviewed:reviewed.includes(name)?reviewed.filter(item=>item!==name):[...reviewed,name]})
   }
   const annotationsApi:LensApi={
     open(token,target,sticky=false){
@@ -288,24 +324,34 @@ function App(){
       </div>
     </div></header>
     <main className="frame">
-      <nav className="chapter-strip" aria-label="Investigation stages">{chapters.map(({title,Icon},i)=><button aria-current={i===session.stage?'step':undefined} onClick={()=>go(i)} key={title}><span><Icon size={19}/> <small>0{i+1}</small></span><strong>{title}</strong></button>)}</nav>
+      <div className="case-nav">
+        <nav className="chapter-strip" aria-label="Investigation stages">{chapters.map(({title,Icon},i)=><button aria-current={i===session.stage?'step':undefined} aria-description={complete[i]?'Objective complete':undefined} onClick={()=>go(i)} key={title}><span><Icon size={19}/></span><strong>{title}</strong>{complete[i]&&<Check className="stage-check" size={14} aria-hidden="true"/>}</button>)}</nav>
+        <button className="notebook-button" aria-label="Case notebook" onClick={()=>setNotebook(true)}><NotebookPen size={17}/> <span>Notebook</span> <b>{session.pins.length}</b></button>
+      </div>
       {saveError&&<p role="status">Browser storage is unavailable. Keep this tab open to retain progress.</p>}
       {session.english&&<div className="english-key"><span><BookOpen size={16}/> Teacher Mode</span><span className="grammar">Grammar</span><span className="vocab">Vocabulary</span><span className="compound">Compounds</span><span className="story">Storytelling</span></div>}
       <section className="objective" aria-label="Current Objective">
-        <div><span>Current Objective</span><p>{chapter.objective}</p></div>
-        <div className="objective-progress"><span>Step {session.stage+1} of 6</span><progress max={6} value={session.stage+1} aria-label="Current investigation step"/></div>
+        <div className="objective-copy"><span>{stageComplete?'Objective complete':'Current objective'}</span><p>{stageComplete?guide.nextHint:chapter.objective}</p></div>
+        <div className="objective-progress"><span>Step {session.stage+1} of 6</span><progress max={6} value={completed} aria-label={completed+' of 6 objectives complete'}/></div>
+        <div className="objective-buttons"><button className="hint-button" aria-expanded={hint} onClick={()=>setHint(open=>!open)}><Lightbulb size={17}/> Hint</button>
+          {stageComplete&&session.stage<5?<button className="action" onClick={()=>go(session.stage+1)}>Continue <ArrowRight size={16}/></button>:
+          stageComplete?<button className="action" onClick={()=>setNotebook(true)}>Open notebook <ArrowRight size={16}/></button>:
+          <button className="action" onClick={jumpToTask}>{guide.action} <ArrowRight size={16}/></button>}
+        </div>
       </section>
+      {hint&&<aside className="case-hint"><Lightbulb size={18}/><p>{guide.hint}</p></aside>}
       <div className="stage" key={session.stage}>
-        <div className="chapter-head"><span className="eyebrow">Case 017 / {chapter.title}</span><h1>{chapter.heading}</h1></div>
-        {session.stage===0&&<Incident {...pins} offset={session.offset} change={offset=>update({offset})}/>}
+        <div className={session.stage===0?'chapter-head case-hero':'chapter-head'}><span className="eyebrow">Case 017 / {chapter.title}</span><h1>{chapter.heading}</h1>{session.stage===0&&<p>The exam files vanished. Follow the records to find out who moved them.</p>}</div>
+        {session.stage===0&&<Incident {...pins} offset={session.offset} change={offset=>update({offset})} deduced={session.deduced.includes('clock')} solve={()=>recordDeduction('clock')}/>}
         {session.stage===1&&<Vault {...pins} trace={session.trace} run={()=>update({trace:true})}/>}
-        {session.stage===2&&<SignalDesk {...pins} logs={session.logs} record={id=>update({logs:[...new Set([...live.current.logs,id])]})}/>}
+        {session.stage===2&&<SignalDesk {...pins} logs={session.logs} deduced={session.deduced.includes('transfer')} solve={()=>recordDeduction('transfer')} record={id=>update({logs:[...new Set([...live.current.logs,id])]})}/>}
         {session.stage===3&&<Lab {...pins} solved={session.solved} advance={()=>update({solved:Math.min(3,live.current.solved+1)})}/>}
-        {session.stage===4&&<Dossiers {...pins} solved={session.solved}/>}
-        {session.stage===5&&<Verdict session={session} update={update}/>}
+        {session.stage===4&&<Dossiers {...pins} solved={session.solved} reviewed={session.reviewed} review={reviewSuspect}/>}
+        {session.stage===5&&<Verdict session={session} update={update} go={go}/>}
       </div>
-      <footer className="case-footer"><div>{session.stage>0&&<button onClick={()=>go(session.stage-1)}><ArrowLeft size={18}/> Previous</button>}</div><button onClick={()=>go(5)}><Pin size={18}/> {session.pins.length} pinned</button><div>{session.stage<5&&<button className="action" onClick={()=>go(session.stage+1)}>Next stage <ArrowRight size={18}/></button>}</div></footer>
+      <footer className="case-footer"><div>{session.stage>0&&<button onClick={()=>go(session.stage-1)}><ArrowLeft size={18}/> Previous</button>}</div><button onClick={()=>setNotebook(true)}><Pin size={18}/> {session.pins.length} pinned</button><div>{session.stage<5&&<button className="action" onClick={()=>go(session.stage+1)}>Next stage <ArrowRight size={18}/></button>}</div></footer>
     </main>
+    {notebook&&<Notebook pins={session.pins} notes={session.notes} save={notes=>update({notes})} close={()=>setNotebook(false)} go={go}/>}
     <SelectionTranslator key={session.stage} stage={session.stage}/>
     {lens&&item&&createPortal(<aside aria-label="Forensic Linguistic Card" className="lens" style={{left:lens.x,top:lens.y}} onPointerEnter={()=>clearTimeout(timeout.current)} onPointerLeave={annotationsApi.leave}>
       <div className="section-head"><span className={'eyebrow '+item.tone}>{item.category}</span><button aria-label="Close annotation" onClick={()=>setLens(null)}><X size={17}/></button></div>
