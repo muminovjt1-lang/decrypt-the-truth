@@ -24,8 +24,8 @@ export function ClockSync({offset,change,children}:{offset:number;change:(value:
 }
 
 const rooms=[
-  {name:'Auditorium',camera:'CAM-02',stamp:'19:41:15Z',description:'Last frame before the lighting transfer. An independent recorder stayed on.',record:'EV-14 · 19:42:12Z · Accepted',x:25,y:31},
-  {name:'Library',camera:'CAM-05',stamp:'19:40:58Z',description:'LIB-02 last recorded Noor’s laptop before the maintenance window.',record:'LIB-02 · Device disconnected',x:76,y:31},
+  {name:'Auditorium',camera:'CAM-02',stamp:'19:41:15Z',description:'Last frame before the lighting transfer. Dovud signed the sound desk cue sheet, and the recorder stayed on.',record:'EV-14 · 19:42:12Z · Accepted',x:25,y:31},
+  {name:'Library',camera:'CAM-05',stamp:'19:40:58Z',description:'LIB-02 last recorded Shohruh’s laptop before the maintenance window.',record:'LIB-02 · Device disconnected',x:76,y:31},
   {name:'Media Lab',camera:'CAM-07',stamp:'19:42:14Z',description:'The access reader recorded EV-14 on its local clock. Port M-07 carried the maintenance request.',record:'EV-14 · 19:41:54 local · Accepted',x:25,y:75},
   {name:'Server Room',camera:'CAM-09',stamp:'19:42:18Z',description:'EXAM-01 accepted job B017 through the approved VLAN 99 maintenance path.',record:'B017 · TCP 443 · Accepted',x:76,y:75},
 ]
@@ -111,7 +111,7 @@ export function CipherDesk({solved,advance}:{solved:number;advance:()=>void}){
       {solved<3?<><div className="section-head"><div><span className="eyebrow"><Smartphone size={15}/> Phone extraction</span><h2>Maintenance thread</h2></div><LockKeyhole size={20}/></div>
         <div className="phone"><div className="phone-top"><strong>Maintenance relay</strong><span>19:42Z</span></div><div className="message">Sending the handoff record.</div><div className="message outgoing">Use reader time.</div><div className="message encrypted"><LockKeyhole size={15}/><code>{files['note.b64']}</code></div></div>
       </>:<><div className="section-head"><div><span className="eyebrow"><ShieldCheck size={15}/> Biometric custody</span><h2>Kiosk access log</h2></div><span className="chip">RBT-7</span></div>
-        <div className="table-scroll"><table><thead><tr><th>UTC</th><th>Record</th></tr></thead><tbody><tr><td>19:41:47Z</td><td>Fingerprint-verified checkout</td></tr><tr><td>19:42:17Z</td><td>K91 · Tariq Alimov · Fingerprint match</td></tr><tr><td>19:43:03Z</td><td>Key returned</td></tr></tbody></table></div><p>The kiosk recorded K91 one second before B017 began.</p></>}
+        <div className="table-scroll"><table><thead><tr><th>UTC</th><th>Record</th></tr></thead><tbody><tr><td>19:41:47Z</td><td>Fingerprint-verified checkout</td></tr><tr><td>19:42:17Z</td><td>K91 · Akobir · Fingerprint match</td></tr><tr><td>19:43:03Z</td><td>Key returned</td></tr></tbody></table></div><p>The kiosk recorded K91 one second before B017 began.</p></>}
     </section>
   </div>
 }

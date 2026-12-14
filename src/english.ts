@@ -18,11 +18,11 @@ export const zero = 'If the edge relay receives a new flow, it writes a record.'
 export const first = 'If we reconcile the clocks, we’ll be able to compare the two scans.'
 export const second = 'If I were still on campus, I would be in the debate rehearsal.'
 export const third = 'If I had changed the routing policy, the controller would have recorded a write.'
-export const mixed = 'If the recorder had failed, Ethan would still be our only lead.'
+export const mixed = 'If the recorder had failed, Umid would still be our only lead.'
 add('Zero conditional', condition, 'grammar', {[zero]:'Present + present expresses how the relay behaves every time.'})
 add('First conditional', condition, 'grammar', {[first]:'Present + will describes the likely result of checking the clocks.'})
-add('Second conditional', condition, 'grammar', {[second]:'Past subjunctive + would describes Noor’s hypothetical present location.'})
-add('Third conditional', condition, 'grammar', {[third]:'Past perfect + would have describes a past change that Leo says never happened.'})
+add('Second conditional', condition, 'grammar', {[second]:'Past subjunctive + would describes Shohruh’s hypothetical present location.'})
+add('Third conditional', condition, 'grammar', {[third]:'Past perfect + would have describes a past change that Afzal says never happened.'})
 add('Mixed conditional', condition, 'grammar', {[mixed]:'A hypothetical event in the past would change the investigation now.'})
 add('Subject–auxiliary inversion', inversion, 'grammar', {
   'Little did they know':'The negative opening places did before the subject and foreshadows a discovery.',
@@ -32,7 +32,7 @@ add('Past perfect passive', intro + '; project extension', 'grammar', {'had been
 add('Modal of past deduction', stories + '; project extension', 'grammar', {
   'must have reused':'The reporter draws a strong inference from the two identical displayed timestamps.',
   'couldn’t have crossed':'The short gap makes the journey impossible.',
-  'might have picked':'Tariq offers a possibility to account for the adapter.',
+  'might have picked':'Akobir offers a possibility to account for the adapter.',
 })
 add('It-cleft', project, 'grammar', {'It was the direction of the traffic that separated the two transfers.':'The sentence singles out the direction as the decisive distinction.'})
 add('Storytelling phrase', stories + '; official project wording', 'story', {

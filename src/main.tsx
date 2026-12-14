@@ -10,6 +10,7 @@ import { musicModes, setAmbientMusic } from './ambient'
 import type { MusicMode } from './ambient'
 import { AccessTable, Campus, CipherDesk, ClockSync, Comparison } from './records'
 import { Deduction, guidance, Notebook } from './guide'
+import { PresenterNotes } from './presenter'
 import { SelectionTranslator } from './translate'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/jetbrains-mono'
@@ -27,7 +28,11 @@ const storageKey='operation-blackout.case017.v1'
 type Session={stage:number;english:boolean;pins:EvidenceId[];solved:number;visited:number[];accused:string;proof:(EvidenceId|null)[];verdict:boolean;trace:boolean;offset:number;logs:string[];notes:string;deduced:string[];reviewed:string[]}
 const initial:Session={stage:0,english:false,pins:[],solved:0,visited:[0],accused:'',proof:[],verdict:false,trace:false,offset:0,logs:[],notes:'',deduced:[],reviewed:[]}
 function load():Session {
-  try{return {...initial,...JSON.parse(localStorage.getItem(storageKey)||'null')}}
+  try{
+    const saved={...initial,...JSON.parse(localStorage.getItem(storageKey)||'null')} as Session
+    const renamed:Record<string,string>={"Ethan Vale":"Umid","Maya Chen":"Sabina","Leo Grant":"Afzal","Noor Rahman":"Shohruh","Tariq Alimov":"Akobir","Elena Rostova":"Xumoyun"}
+    return {...saved,accused:renamed[saved.accused]??saved.accused,reviewed:saved.reviewed.map(name=>renamed[name]??name)}
+  }
   catch{return initial}
 }
 
@@ -58,7 +63,7 @@ function Incident({offset,change,deduced,solve,...props}:PinProps&{offset:number
     <div className="column">
       <section className="paper incident-brief">
         <div className="brief-heading"><span className="eyebrow">Incident report</span><span className="tag"><i/> Open investigation</span></div>
-        <h2>The exam files are gone.</h2>
+        <h2>Bobur reports a missing exam file.</h2>
         <p><Ink text="It all began when... the team opened a maintenance window. The national Olympiad and final exam files had been sealed on EXAM-01."/></p>
         <p><Ink text="Little did they know that a time-stamped badge scan would send them after the wrong person."/></p>
         <div className="brief-fields"><div><span>Maintenance window</span><strong>19:40–19:45 UTC</strong></div><div><span>Restricted server</span><strong>EXAM-01 / VLAN 99</strong></div><div><span>Transfer reference</span><strong>B017</strong></div></div>
@@ -75,6 +80,7 @@ function Incident({offset,change,deduced,solve,...props}:PinProps&{offset:number
       <section className="instrument board-panel">
         <div className="section-head"><h2>Badge access</h2><span className="chip">EV-14</span></div>
         <AccessTable/>
+        <p>Access records provided by Murodxo’ja, the security officer.</p>
         <p><Ink text={first}/></p>
         <details><summary>Reporter’s notes</summary><p><Ink text="Not only did the relay record the flow, but the switch kept a copy. A catastrophic leak could disqualify every candidate."/></p><p><Ink text="We’ll look into what turned out to be a scheduled camera outage."/></p></details>
       </section>
@@ -121,12 +127,12 @@ function Lab({solved,advance,...props}:PinProps&{solved:number;advance:()=>void}
 }
 
 const checks=[
-  'AUD scan 19:42:12Z. Recorded reply 19:42:15Z. Cue sheet signed 19:42:16Z. The lab is at least 95 seconds away.',
-  'The signed publishing receipt places Maya on S-12 at 19:42:21. Her key is absent from exam authentication.',
+  'AUD scan 19:42:12Z. Recorded reply 19:42:15Z. Dovud signed the cue sheet at 19:42:16Z. The lab is at least 95 seconds away.',
+  'The signed publishing receipt places Sabina on S-12 at 19:42:21. Her key is absent from exam authentication.',
   'The controller logged read-only diagnostics. CHG-71 already allowed the maintenance route.',
-  'LIB-02 last saw Noor at 19:40:58Z. The MAC later appeared on wired M-07 while the lease still named RBT-7.',
-  'RBT-7 checkout 19:41:47Z. Tariq’s fingerprint authorized K91 at 19:42:17Z. Key returned 19:43:03Z.',
-  'The tablet ran 72 seconds fast. Its 13,824-byte transfer was G029, an inbound timetable download.',
+  'LIB-02 last saw Shohruh at 19:40:58Z. The MAC later appeared on wired M-07 while the lease still named RBT-7.',
+  'RBT-7 checkout 19:41:47Z. Akobir’s fingerprint authorized K91 at 19:42:17Z. Key returned 19:43:03Z.',
+  'Xumoyun’s tablet ran 72 seconds fast. Its 13,824-byte transfer was G029, an inbound timetable download.',
 ]
 const interviewExtras=[
   'Had it not been for... the sound desk recording, I couldn’t have proved I was there.',
@@ -148,7 +154,7 @@ function Dossiers({solved,reviewed,review,...props}:PinProps&{solved:number;revi
       <div className="paper quick-evidence dossier"><div className="section-head"><h2>Cross-check</h2>{locked?<LockKeyhole size={20}/>:<Fingerprint size={20}/>}</div>
         <span className="eyebrow"><Ink text={suspect.traits}/></span><p>{locked?'Verify the clock correction to open the custody annex.':checks[selected]}</p>
         <details><summary>Device & possible motive</summary><p className="mono">{suspect.ip} / {suspect.port}<br/>{suspect.mac}</p><p><Ink text={suspect.motive}/></p></details>
-        {selected===0&&<><p><Ink text="Ethan couldn’t have crossed the campus in two seconds."/></p><PinButton {...props} id="badge"/></>}
+        {selected===0&&<><p><Ink text="Umid couldn’t have crossed the campus in two seconds."/></p><PinButton {...props} id="badge"/></>}
         {selected===4&&<PinButton {...props} id="custody" disabled={locked}/>}
         <button className="review-button" aria-pressed={reviewed.includes(suspect.name)} onClick={()=>review(suspect.name)}><Check size={16}/> {reviewed.includes(suspect.name)?'Reviewed':'Mark reviewed'}</button>
       </div>
@@ -164,7 +170,7 @@ function VerdictDecision({correct,ethan}:{correct:boolean;ethan:boolean}){
     <dialog ref={dialog} className={'decision-dialog '+(correct?'upheld':'')} aria-labelledby="decision-heading">
       <div className="section-head"><span className="eyebrow"><Shield size={17}/> Case 017 / Board decision</span><button aria-label="Close decision" onClick={()=>dialog.current?.close()}><X size={19}/></button></div>
       <h2 id="decision-heading">{correct?'Verdict upheld.':ethan?'Accusation dismissed.':'Inquiry reopened.'}</h2>
-      <p><Ink text={correct?'In the end, this resulted in... a corrected report and a replacement exam. The independent K91 record made the B017 link to Tariq irrefutable.':ethan?mixed:'Link the outbound bytes to a credential, then independently prove who controlled it.'}/></p>
+      <p><Ink text={correct?'In the end, this resulted in... a corrected report and a replacement exam. The independent K91 record made the B017 link to Akobir irrefutable.':ethan?mixed:'Link the outbound bytes to a credential, then independently prove who controlled it.'}/></p>
       {correct&&<p><Ink text="The supplier called its reader revolutionary. The school asked for fail-safe clock checks instead."/></p>}
       {ethan&&<p>The badge scans are two seconds apart. Check the distance and the sound desk recording.</p>}
       <button className="action" onClick={()=>dialog.current?.close()}>Return to evidence board <ArrowRight size={16}/></button>
@@ -173,8 +179,8 @@ function VerdictDecision({correct,ethan}:{correct:boolean;ethan:boolean}){
 }
 
 function Verdict({session,update,go}: {session:Session;update:(change:Partial<Session>)=>void;go:(stage:number)=>void}){
-  const correct=session.accused==='Tariq Alimov'&&session.proof.includes('signature')&&session.proof.includes('custody')
-  const ethan=session.accused==='Ethan Vale'
+  const correct=session.accused==='Akobir'&&session.proof.includes('signature')&&session.proof.includes('custody')
+  const ethan=session.accused==='Umid'
   const proofCount=session.proof.filter(Boolean).length
   function place(id:EvidenceId,index?:number){
     if(!session.pins.includes(id))return
@@ -228,6 +234,7 @@ function App(){
   const [saveError,setSaveError]=useState(false)
   const [notebook,setNotebook]=useState(false)
   const [hint,setHint]=useState(false)
+  const [presenting,setPresenting]=useState(false)
   const chapter=chapters[session.stage]??chapters[0]
   const complete=[
     session.offset===20,
@@ -235,7 +242,7 @@ function App(){
     session.logs.includes('flow')&&session.logs.includes('auth'),
     session.solved===3,
     session.reviewed.length===suspects.length,
-    session.verdict&&session.accused==='Tariq Alimov'&&session.proof.includes('signature')&&session.proof.includes('custody'),
+    session.verdict&&session.accused==='Akobir'&&session.proof.includes('signature')&&session.proof.includes('custody'),
   ]
   const guide=session.stage===2&&session.logs.includes('flow')&&!session.logs.includes('auth')
     ? {...guidance[2],target:'signal-auth',action:'Verify signature'}
@@ -342,6 +349,7 @@ function App(){
       {hint&&<aside className="case-hint"><Lightbulb size={18}/><p>{guide.hint}</p></aside>}
       <div className="stage" key={session.stage}>
         <div className={session.stage===0?'chapter-head case-hero':'chapter-head'}><span className="eyebrow">Case 017 / {chapter.title}</span><h1>{chapter.heading}</h1>{session.stage===0&&<p>The exam files vanished. Follow the records to find out who moved them.</p>}</div>
+        <PresenterNotes stage={session.stage} open={presenting} toggle={()=>setPresenting(open=>!open)}/>
         {session.stage===0&&<Incident {...pins} offset={session.offset} change={offset=>update({offset})} deduced={session.deduced.includes('clock')} solve={()=>recordDeduction('clock')}/>}
         {session.stage===1&&<Vault {...pins} trace={session.trace} run={()=>update({trace:true})}/>}
         {session.stage===2&&<SignalDesk {...pins} logs={session.logs} deduced={session.deduced.includes('transfer')} solve={()=>recordDeduction('transfer')} record={id=>update({logs:[...new Set([...live.current.logs,id])]})}/>}
